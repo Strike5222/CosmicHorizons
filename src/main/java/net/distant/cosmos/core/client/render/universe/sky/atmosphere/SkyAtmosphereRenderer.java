@@ -136,7 +136,7 @@ public class SkyAtmosphereRenderer implements CosmosRenderer {
         if(!rendered || !SkySettings.atmosphere()) return;
         unproject(skyFrameData, terrainUniforms);
 
-        float terrainFogDistance = DistantHorizonsFogRange.fogDistance(skyFrameData.renderDistance);
+        float terrainFogDistance = LodFogRange.fogDistance(skyFrameData.renderDistance);
         float fogStart = terrainFogDistance * Mth.lerp(1f-fade, FOG_START, FOG_END);
         // x = start squared, y = start, z = 1 / fog range
         fogParams.set(fogStart * fogStart, fogStart, 1f / (terrainFogDistance - fogStart));
@@ -197,7 +197,7 @@ public class SkyAtmosphereRenderer implements CosmosRenderer {
         skyRegionHeight = screenHeight;
         if (minecraftClient.level == null || !invProjViewValid) return true;
 
-        float fogRange = DistantHorizonsFogRange.fogDistance(skyFrameData.renderDistance);
+        float fogRange = LodFogRange.fogDistance(skyFrameData.renderDistance);
         float heightAboveBottom = (float) Math.max(skyFrameData.cameraPositionD.y - minecraftClient.level.getMinBuildHeight(), 0.0);
         if (fogRange <= 0f) return true;
         float lowestSkyY = -(heightAboveBottom / Mth.sqrt(heightAboveBottom * heightAboveBottom + fogRange * fogRange) + SKY_REGION_MARGIN);

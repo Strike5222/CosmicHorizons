@@ -17,6 +17,7 @@ public class CosmosCompat {
     public static final String VANILLITE_ID = "vanillite";
     public static final String MACHINE_WORLD_ID = "machine";
     public static final String DISTANT_HORIZONS_ID = "distanthorizons";
+    public static final String VOXY_ID = "voxy";
 
     public static final boolean Cosmos = ModList.get().isLoaded(COSMOS_ID);
     public static final boolean Spheromatic = ModList.get().isLoaded(SPHEROMATIC_ID);
@@ -27,6 +28,7 @@ public class CosmosCompat {
     public static final boolean Vanillite = ModList.get().isLoaded(VANILLITE_ID);
     public static final boolean MachineWorld =ModList.get().isLoaded(MACHINE_WORLD_ID);
     public static final boolean DistantHorizons = ModList.get().isLoaded(DISTANT_HORIZONS_ID);
+    public static final boolean Voxy = ModList.get().isLoaded(VOXY_ID);
 
     public static boolean isLoaded(String modId) {
         return modId != null && ModList.get().isLoaded(modId);
