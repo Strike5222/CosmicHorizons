@@ -19,6 +19,7 @@ public final class CosmosShaderRegistry {
 
     private static final Map<String, SoulShader> SHADERS = new ConcurrentHashMap<>();
     private static final Map<String, PendingLoad> PENDING = new LinkedHashMap<>(); // asked for before the shader manager was ready
+    private static final Map<String, SoulShaderConfig> CONFIGS = new ConcurrentHashMap<>(); // shaders built from code, kept so a reload can rebuild them
     private static final Object PENDING_LOCK = new Object();
 
     private CosmosShaderRegistry(){
@@ -53,6 +54,7 @@ public final class CosmosShaderRegistry {
         flushPending();
 
         String shaderKey = key(namespace, name);
+        CONFIGS.put(shaderKey, config);
         if(!SoulShaderManager.getInstance().isInitialized()) {
             queuePending(shaderKey, namespace, name, config);
             CosmosMod.LOGGER.info("Queued shader " + shaderKey);
@@ -75,31 +77,28 @@ public final class CosmosShaderRegistry {
 
     public static void removeShader(String namespace, String name) {
         String shaderKey = key(namespace, name);
+        CONFIGS.remove(shaderKey);
         SHADERS.remove(shaderKey);
         synchronized (PENDING_LOCK){
             PENDING.remove(shaderKey);
         }
         SoulShaderManager.removeShader(namespace, name);
     }
+    // drops every loaded shader and queues it again, so the next get()/loadSingle() builds a fresh one.
+    // must run AFTER soul shade has reloaded its shaders (PostShaderReloadEvent, see CosmosResourceListener):
+    // building them earlier, in our own resource listener, let soul shade's later reload delete them again,
+    // so every planet drew with a dead program after F3+T
     public static void reloadAll() {
-        flushPending();
-
-        for (String shaderKey : SHADERS.keySet()){
-            int sep = shaderKey.indexOf(':');
-            if(sep < 0){
-                continue;
+        synchronized (PENDING_LOCK) {
+            for (String shaderKey : SHADERS.keySet()) {
+                int sep = shaderKey.indexOf(':');
+                if (sep < 0) continue;
+                PENDING.putIfAbsent(shaderKey, new PendingLoad(shaderKey, shaderKey.substring(0, sep), shaderKey.substring(sep + 1), CONFIGS.get(shaderKey)));
             }
-            String namespace = shaderKey.substring(0, sep);
-
-            String name =shaderKey.substring(sep + 1);
-
-            try {
-                SoulShader reloaded = SoulShaderManager.getInstance().loadSingle(namespace, name);
-                SHADERS.put(shaderKey, reloaded);
-            } catch (Exception loadFailure) {
-                CosmosMod.LOGGER.error("Failed to reload shader " + shaderKey, loadFailure);
-            }
+            SHADERS.clear();
         }
+        // the manager caches the shader objects it handed out, those are the old ones now
+        CosmosShaderManager.clearResolved();
     }
 
     // loads the queued ones once soul is initalised

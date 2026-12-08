@@ -17,6 +17,7 @@ public final class CosmosPostShaderRegistry {
 
     private static final Map<String, SoulPostShader> SHADERS = new ConcurrentHashMap<>();
     private static final Map<String, PendingLoad> PENDING =new LinkedHashMap<>();
+    private static final Map<String, SoulPostShaderConfig> CONFIGS = new ConcurrentHashMap<>(); // shaders built from code, kept so a reload can rebuild them
     private static final Object PENDING_LOCK = new Object();
 
     private CosmosPostShaderRegistry() {
@@ -49,6 +50,7 @@ public final class CosmosPostShaderRegistry {
         flushPending();
 
         String shaderKey = key(namespace, name);
+        CONFIGS.put(shaderKey, config);
         if(!SoulPostShaderManager.getInstance().isInitialized()) {
             queuePending(shaderKey, namespace,name, config);
             CosmosMod.LOGGER.info("Queued post shader " + shaderKey);
@@ -71,6 +73,7 @@ public final class CosmosPostShaderRegistry {
 
     public static void removeShader(String namespace, String name) {
         String shaderKey= key(namespace, name);
+        CONFIGS.remove(shaderKey);
         SHADERS.remove(shaderKey);
         synchronized (PENDING_LOCK){
             PENDING.remove(shaderKey);
@@ -78,20 +81,18 @@ public final class CosmosPostShaderRegistry {
         SoulPostShaderManager.removeShader(namespace, name);
     }
 
+    // drops every loaded shader and queues it again, so the next get()/loadSingle() builds a fresh one.
+    // must run AFTER soul shade has reloaded its shaders (PostShaderReloadEvent, see CosmosResourceListener):
+    // building them earlier, in our own resource listener, let soul shade's later reload delete them again,
+    // so every planet drew with a dead program after F3+T
     public static void reloadAll() {
-        flushPending();
-        for (String shaderKey : SHADERS.keySet()){
-            // key is namespace:name so split on the first colon
-            int colon = shaderKey.indexOf(':');
-            if(colon < 0) continue;
-            String namespace = shaderKey.substring(0, colon);
-            String name = shaderKey.substring(colon + 1);
-            try {
-                SoulPostShader fresh = SoulPostShaderManager.getInstance().loadSingle(namespace, name);
-                SHADERS.put(shaderKey, fresh);
-            } catch (Exception loadFailure) {
-                CosmosMod.LOGGER.error("Failed to reload post shader " + shaderKey, loadFailure);
+        synchronized (PENDING_LOCK) {
+            for (String shaderKey : SHADERS.keySet()) {
+                int sep = shaderKey.indexOf(':');
+                if (sep < 0) continue;
+                PENDING.putIfAbsent(shaderKey, new PendingLoad(shaderKey, shaderKey.substring(0, sep), shaderKey.substring(sep + 1), CONFIGS.get(shaderKey)));
             }
+            SHADERS.clear();
         }
     }
 

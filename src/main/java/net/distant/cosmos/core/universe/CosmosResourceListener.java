@@ -10,6 +10,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.soul.shade.api.events.reload.PostShaderReloadEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,5 +59,20 @@ public class CosmosResourceListener implements PreparableReloadListener {
                         LOGGER.error("[CosmosResourceListener] Reload failed!", reloadFailure);
                     }
                 }, gameExecutor);
+    }
+
+    // soul shade reloads its own shaders in a later reload listener than this one and deletes every program it
+    // had handed out, including the ones our registries hold. so drop ours again once soul shade says it is done;
+    // the next use loads fresh ones. fires once after its shaders and once after its post shaders, both are cheap
+    @Mod.EventBusSubscriber(modid = "cosmos", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    public static final class AfterSoulShadeReload {
+        private AfterSoulShadeReload() {
+        }
+
+        @SubscribeEvent
+        public static void onSoulShaderReload(PostShaderReloadEvent event) {
+            CosmosShaderRegistry.reloadAll();
+            CosmosPostShaderRegistry.reloadAll();
+        }
     }
 }
