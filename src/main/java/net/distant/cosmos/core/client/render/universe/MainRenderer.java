@@ -395,6 +395,8 @@ public class MainRenderer implements CosmosRenderer {
         // wipes the deferred fbo at the start of every tick
 
         SoulFBO deferred = CosmosFramebuffer.DEFERRED.get();
+        // null after soul shade's shutdown hook freed it, minecraft can still run one last frame on quit
+        if (deferred == null) return;
         // dont forget to bind before crearing
         deferred.bind();
         deferred.clear();
