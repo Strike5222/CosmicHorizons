@@ -8,6 +8,7 @@ import net.distant.cosmos.api.universe.registry.post.CosmosPostEffect;
 import net.distant.cosmos.api.universe.registry.post.CosmosPostShader;
 import net.distant.cosmos.api.universe.registry.shader.CosmosShader;
 import net.distant.cosmos.api.universe.render.CosmosRenderer;
+import net.distant.cosmos.api.universe.render.LodOcclusion;
 import net.distant.cosmos.api.universe.render.RenderData;
 import net.soul.shade.api.context.SoulRenderContext;
 import net.soul.shade.api.frame.buffer.SoulFBO;
@@ -28,6 +29,7 @@ import net.soul.shade.api.uniform.SoulUniformArray;
 import net.soul.shade.api.uniform.SoulUniformMap;
 import net.soul.shade.api.uniform.SoulUniformType;
 import net.soul.shade.impl.client.setting.ShadeGraphicsStorage;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
@@ -61,6 +63,13 @@ public class LensFlareRenderer implements CosmosRenderer {
 
     private final Shard flareShard = new Shard();
     private Fragment flareFragment;
+    // star visibility pass (depth taps). a plain fragment instead of the effect one so it can also read a far-terrain
+    // depth from another mod (LodOcclusion), which the effect json can not point at
+    private Fragment dataPosFragment;
+    private SoulSampler mainDepthSampler;
+    private SoulSampler lodDepthSampler;
+    private int lastMainDepth = -1;
+    private int lastLodDepth = -1;
 
     private final List<FlareSource> sources = new ArrayList<>(MAX_STARS);
     // only colour gets compared, positions dont matter here
@@ -152,6 +161,12 @@ public class LensFlareRenderer implements CosmosRenderer {
         flareFragment = new Fragment();
         flareFragment.setBlend(true).setBlendMode(SoulBlendMode.ADD_ALPHA);
         flareFragment.setFBOMode(false);
+        // same as soul shade's effect loader for "blendMode": "NONE": blending stays enabled with a replace mode.
+        // setBlend(false) must not be used: Fragment.shade then turns GL blending off directly but back on through
+        // minecraft's cached RenderSystem, which still thinks it is on and skips it, so the flare drawn right after
+        // loses its additive blending and the glow disappears
+        dataPosFragment = new Fragment();
+        dataPosFragment.setBlendMode(SoulBlendMode.NONE);
     }
 
     public void beginFrame() {
@@ -414,6 +429,34 @@ public class LensFlareRenderer implements CosmosRenderer {
         renderRaw();
     }
 
+    // taps minecraft's depth around every star, and the far-terrain depth when a lod mod hands one over
+    private void shadeStarVisibility(SoulFBO dataFBO) {
+        int mainDepth = Minecraft.getInstance().getMainRenderTarget().getDepthTextureId();
+        if (mainDepthSampler == null || mainDepth != lastMainDepth) {
+            lastMainDepth = mainDepth;
+            mainDepthSampler = new SoulSampler(mainDepth);
+        }
+
+        LodOcclusion.Source lodSource = LodOcclusion.source();
+        int lodDepth = lodSource == null ? 0 : lodSource.depthTexture();
+        // the sampler always needs a texture, main depth stands in when there is no far terrain
+        int lodTexture = lodDepth != 0 ? lodDepth : mainDepth;
+        if (lodDepthSampler == null || lodTexture != lastLodDepth) {
+            lastLodDepth = lodTexture;
+            lodDepthSampler = new SoulSampler(lodTexture);
+        }
+        dataPos.setInt("HasLodDepth", lodDepth != 0 ? 1 : 0);
+        dataPos.setFloat("LodClear", lodDepth != 0 ? lodSource.clearDepth() : 1f);
+
+        // shader and fbo only change on a reload. linking the fbo also makes the fragment draw into it
+        SoulPostShader positionShader = SoulPostShaderStorage.get(CosmosMod.MODID, CosmosPostShader.LENS_FLARE_STAR_POSITION.path());
+        if (positionShader != dataPosFragment.getShader()) dataPosFragment.setShader(positionShader);
+        if (dataFBO != dataPosFragment.getLinkedFBO()) dataPosFragment.setLinkedFBO(dataFBO);
+        dataPosFragment.setSampler("Depth", mainDepthSampler);
+        dataPosFragment.setSampler("LodDepth", lodDepthSampler);
+        dataPosFragment.setUniformMap(dataPos).shade();
+    }
+
     public void renderRaw() {
         if (starCount <= 0 || !anyStarOnScreen) return;
         SoulPostEffect effect = SoulPostEffectStorage.getEffect(CosmosMod.MODID, CosmosPostEffect.LENS_FLARE.path());
@@ -426,12 +469,12 @@ public class LensFlareRenderer implements CosmosRenderer {
             colorPassDirty = false;
             framesSinceColorPass = 0;
         }
-        effect.getFragment("data_pos").setUniformMap(dataPos).shade(effect.getFragmentRegistry());
+        SoulFBO dataFBO = SoulFBOStorage.get(CosmosMod.MODID, "visual_data");
+        shadeStarVisibility(dataFBO);
         stageEnd(0);
 
         Vector2f screenDims = SoulRenderContext.getScreenDimensions();
         SoulFBO flareFBO = SoulFBOStorage.get(CosmosMod.MODID, "flare");
-        SoulFBO dataFBO = SoulFBOStorage.get(CosmosMod.MODID, "visual_data");
         SoulPostShader shader = SoulPostShaderStorage.get(CosmosMod.MODID, CosmosPostShader.LENS_FLARE_COMPOSITE.path());
 
         CosmosShape.FLARE.bind(flareShard);

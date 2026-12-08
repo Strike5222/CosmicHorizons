@@ -13,20 +13,6 @@
         { "name": "Enabled", "type": "bool", "values": [true] },
         { "name": "StarCount", "type": "int", "values": [3] }
       ]
-    },
-    {
-      "name": "data_pos",
-      "shader": "cosmos:sky/lens_flare/star_position",
-      "fbo": "cosmos:visual_data",
-      "blendMode": "NONE",
-      "samplers": [
-        { "name": "Depth", "source": "minecraft", "type":"depth" }
-      ],
-      "uniforms": [
-        { "name": "ViewMat","type": "mat4", "values": [-0.9994575,-0.002046962,0.03287548,0.0, 0.0,0.9980673,0.06214376,0.0, -0.032939143,0.06211004,-0.99752575,0.0, 39286.508,-341.0396,-524.2445,1.0] },
-        { "name": "ProjMat", "type": "mat4", "values": [0.5188068,0.0,0.0,0.0, 0.0,0.9227736,0.0,0.0, 0.0,0.0,-1.0002604,-1.0, 0.0,0.0,-0.100013025,0.0] },
-        { "name": "StarCount", "type": "int", "values": [3] }
-      ]
     }
   ]
 }

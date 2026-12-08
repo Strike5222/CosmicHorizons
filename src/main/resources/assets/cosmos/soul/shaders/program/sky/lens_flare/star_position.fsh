@@ -3,6 +3,10 @@ in vec2 texCoord;
 out vec4 fragColor;
 
 uniform sampler2D Depth;
+// far terrain that is not in Depth (a lod mod under a shader pack), only read when HasLodDepth != 0
+uniform sampler2D LodDepth;
+uniform float LodClear;
+uniform int HasLodDepth;
 uniform mat4 ProjMat;
 uniform mat4 ViewMat;
 
@@ -12,6 +16,13 @@ uniform float StarRadius[8];
 
 const float NDC_CULL = 2.0;
 const float CLEAR_EPS = 1e-5;
+
+// 1 where the pixel is open sky: nothing in minecraft's depth and no far terrain
+float skyAt(vec2 uv) {
+    float sky = step(1.0 - CLEAR_EPS, texture(Depth, uv).r);
+    if (HasLodDepth != 0) sky *= step(abs(texture(LodDepth, uv).r - LodClear), CLEAR_EPS);
+    return sky;
+}
 
 // 4 stars per row, every star takes two cells, type 1 is this position one (star_color does type 0)
 void main(){
@@ -52,7 +63,7 @@ void main(){
     float visibleSum = 0.0;
     float weightSum = 0.0;
     // centre counts double, then rings around it. visible = share of taps that hit the far plane
-    visibleSum += step(1.0 - CLEAR_EPS, texture(Depth, depthUV).r) * 2.0;
+    visibleSum += skyAt(depthUV) * 2.0;
     weightSum += 2.0;
 
     const int RINGS = 3;
@@ -65,8 +76,7 @@ void main(){
         for (int i = 0; i < PER_RING; i++) {
             float angle = RING_STEP_ANGLE * float(i) + ringTurn;
             vec2 sampleOffset = vec2(cos(angle), sin(angle)) * ringRadiusUV;
-            float sampledDepth = texture(Depth, depthUV + sampleOffset).r;
-            visibleSum += step(1.0 - CLEAR_EPS, sampledDepth);
+            visibleSum += skyAt(depthUV + sampleOffset);
             weightSum += 1.0;
         }
     }
