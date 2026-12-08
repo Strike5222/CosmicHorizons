@@ -52,7 +52,6 @@
     "client.physics.ItemEntityRendererMixin",
     "client.ship.ClientLevelShipKeepMixin",
     "client.ship.ClientLevelShipTickMixin",
-    "client.ship.ClientPacketListenerHandoffMixin",
     "client.ship.ClientPacketListenerLookMixin",
     "client.ship.ClientPacketListenerPassengersMixin",
     "client.ship.ClientPacketListenerRespawnScreenMixin",
