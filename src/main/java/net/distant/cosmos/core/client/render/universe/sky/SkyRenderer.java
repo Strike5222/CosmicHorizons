@@ -204,16 +204,27 @@ public class SkyRenderer {
         return light.set(bodyLightPosition, BodyLight.DEFAULT.color());
     }
 
-    // sun = the first star in the sky bodies list, no star means the default light dir
+    // sun = the brightest star above the horizon (brightness = luminosity * sky scale squared, so glow times how big
+    // it looks). none above the horizon = the brightest one anyway, so nights work like with one sun.
+    // one star = that star, same as before. no star means the default light dir
     private Vector3f resolveSunDirection(RenderData renderData, StarScape starScape, Sky sky, float dayDegrees) {
+        boolean found = false;
+        boolean bestAbove = false;
+        float bestBrightness = 0f;
         for(SkyBody skyBody : sky.bodies) {
-            if(starScape.get(skyBody.objectPath) instanceof Star) {
-                return position(sunTmp, skyBody, renderData, dayDegrees)
-                        .sub(renderData.cameraPosition)
-                        .normalize();
+            if(!(starScape.get(skyBody.objectPath) instanceof Star star)) continue;
+            position(lightTmp, skyBody, renderData, dayDegrees).sub(renderData.cameraPosition).normalize();
+            boolean above = lightTmp.y > 0f;
+            float brightness = star.luminosity * skyBody.scale * skyBody.scale;
+            // above the horizon always wins over below, then the brighter one
+            if(!found || (above && !bestAbove) || (above == bestAbove && brightness > bestBrightness)) {
+                sunTmp.set(lightTmp);
+                bestAbove = above;
+                bestBrightness = brightness;
+                found = true;
             }
         }
-        return sunTmp.set(DEFAULT_LIGHT_DIRECTION);
+        return found ? sunTmp : sunTmp.set(DEFAULT_LIGHT_DIRECTION);
     }
 
     private void renderSkybox(RenderData renderData, StarScape starScape, SkyboxSettings settings, float dayDegrees,float sunHeight,
