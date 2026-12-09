@@ -7,7 +7,9 @@ import net.distant.cosmos.core.client.render.weather.TornadoRenderer.Form;
 import net.distant.cosmos.core.client.render.weather.TornadoRenderer.TornadoData;
 import net.distant.cosmos.core.client.render.weather.TornadoRenderer;
 import net.distant.cosmos.core.entity.weather.storm.StormEntity;
+import net.distant.cosmos.core.client.render.universe.sky.atmosphere.LodFogRange;
 import net.distant.cosmos.core.weather.storm.StormLife;
+import net.distant.cosmos.core.weather.storm.StormRange;
 import net.distant.cosmos.core.weather.storm.StormType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -30,7 +32,7 @@ import java.util.List;
 // grabs the camera data and draws the funnels and their debris
 public class StormRenderHandler {
 
-    private static final double FAR_SQR = 600.0 * 600.0;
+
     private static final double STRIKE_RANGE = 110.0; // lightning this close lights up the funnel
 
     // camera data captured at the particle stage, used when render() is called later
@@ -78,6 +80,11 @@ public class StormRenderHandler {
         List<LightningBolt> bolts  = bolts(clientLevel);
         Vector3f skyCol = skyColor(clientLevel);
         List<TornadoRenderer.Draw> draws = new ArrayList<>();
+        // only as far as terrain is drawn (vanilla, or a lod mod past it), so a far storm never stands on empty sky
+        // and inside the far clip plane (4x the render distance), past it the funnel would be cut off
+        double reach = Math.min(Math.min(StormRange.FAR_BLOCKS, LodFogRange.fogDistance(client.options.getEffectiveRenderDistance() * 16f)),
+                client.gameRenderer.getDepthFar() * 0.9);
+        double farSqr = reach * reach;
 
         for (StormEntity storm : storms) {
             StormVisual visual = StormVisual.of(storm);
@@ -89,7 +96,7 @@ public class StormRenderHandler {
                 if(funnelLifeState.fade() <= 0.002f || funnelLifeState.reach() <= 0.002f) continue;
 
                 Vec3 funnelGroundPoint = storm.funnelBase(i, partialTick);
-                if (funnelGroundPoint.distanceToSqr(camera) > FAR_SQR) continue;
+                if (funnelGroundPoint.distanceToSqr(camera) > farSqr) continue;
 
                 // seed per funnel so they dont all wobble the same
                 float seed = (storm.getId() * 1.37f + i * 3.1f) % 97f;

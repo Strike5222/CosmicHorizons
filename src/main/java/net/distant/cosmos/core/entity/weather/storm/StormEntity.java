@@ -1,5 +1,6 @@
 package net.distant.cosmos.core.entity.weather.storm;
 
+import net.distant.cosmos.core.weather.storm.StormRange;
 import net.distant.cosmos.core.weather.WeatherMath;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.distant.cosmos.core.registry.CosmosEntities;
@@ -46,7 +47,7 @@ public class StormEntity extends Entity {
     // steering: it is allowed to wander but gets leashed back towards the player once it passes
     // LEASH * DESPAWN_RANGE. TURN_* limit how fast the heading can change per tick, the rest
     // is chunk holding and how often the client gets synced
-    private static final double DESPAWN_RANGE = 450.0;
+    private static final double DESPAWN_RANGE = StormRange.FAR_BLOCKS + 50.0;
     private static final double LEASH = 0.85; // fraction of the range after which it gets pulled back to the player
     private static final float TURN_LIMIT = 0.003f;
     private static final float TURN_EASE = 0.02f;
@@ -78,6 +79,7 @@ public class StormEntity extends Entity {
     private double interpolatedPositionY;
     private double interpolatedPositionZ;
     private int lerpSteps;
+    private long lastTickTime = Long.MIN_VALUE / 2;
 
     public StormEntity(EntityType<?> entityType, Level currentLevel) {
         super(entityType, currentLevel);
@@ -185,7 +187,8 @@ public class StormEntity extends Entity {
     }
 
     private double height(int funnelIndex, float partialTick) {
-        if (!Double.isNaN(shown[funnelIndex])) return Mth.lerp(partialTick, shownOld[funnelIndex], shown[funnelIndex]);
+        // the eased height only moves while ticking; a far storm uses the synced ground straight away
+        if (!Double.isNaN(shown[funnelIndex]) && (!level().isClientSide || ticking())) return Mth.lerp(partialTick, shownOld[funnelIndex], shown[funnelIndex]);
         float height = syncedGround(funnelIndex);
         return Float.isNaN(height) ? Mth.lerp(partialTick, yo, getY()) : height;
     }
@@ -203,6 +206,20 @@ public class StormEntity extends Entity {
         interpolatedPositionZ = worldZ;
         // ignores the steps param, same as the ship
         lerpSteps = LERP_STEPS;
+        // past the client's loaded chunks the entity is not ticked, so glide() would never move it: place it
+        // straight away instead, xo/zo keep the last spot so funnelBase still blends over the frame
+        if (!ticking()) {
+            xo = getX();
+            yo = getY();
+            zo = getZ();
+            setPos(worldX, yValue, worldZ);
+            lerpSteps = 0;
+        }
+    }
+
+    // client side: false while the entity sits in chunks the client has not loaded (a far storm, see StormRange)
+    private boolean ticking() {
+        return level().getGameTime() - lastTickTime <= 2L;
     }
 
     @Override
@@ -219,6 +236,7 @@ public class StormEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        lastTickTime = level().getGameTime();
         glide();
         if (level() instanceof ServerLevel level) {
             settle();

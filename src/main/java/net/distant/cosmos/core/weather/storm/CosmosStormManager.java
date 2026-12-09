@@ -48,8 +48,9 @@ public final class CosmosStormManager {
         if (level.getGameTime() % HOLD_INTERVAL == 0) hold(level);
     }
 
+    // a watched storm keeps a small patch of chunks loaded so it lives on past the view distance (see StormRange)
     private static void hold(ServerLevel serverLevel) {
-        double range = range(serverLevel);
+        double range = StormRange.far(serverLevel);
         for (StormEntity storm : serverLevel.getEntities(CosmosEntities.STORM.get(), entity -> true)) {
             if(storm.ready() && storm.watched(serverLevel, range)) storm.hold(serverLevel);
         }

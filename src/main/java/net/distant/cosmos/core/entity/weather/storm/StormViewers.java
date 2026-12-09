@@ -1,5 +1,6 @@
 package net.distant.cosmos.core.entity.weather.storm;
 
+import net.distant.cosmos.core.weather.storm.StormRange;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
@@ -38,7 +39,7 @@ final class StormViewers {
 
     void sync(ServerLevel serverLevel, StormEntity storm, boolean scan) {
         if (!scan && assisted.isEmpty()) return;
-        double view = serverLevel.getServer().getPlayerList().getViewDistance() * 16.0;
+        double view = StormRange.far(serverLevel);
         double limit = view * view;
         Set<UUID> wanted = new HashSet<>();
 
