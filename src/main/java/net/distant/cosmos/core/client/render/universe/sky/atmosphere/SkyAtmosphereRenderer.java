@@ -197,7 +197,10 @@ public class SkyAtmosphereRenderer implements CosmosRenderer {
         skyRegionHeight = screenHeight;
         if (minecraftClient.level == null || !invProjViewValid) return true;
 
-        float fogRange = LodFogRange.fogDistance(skyFrameData.renderDistance);
+        // only distant horizons widens this: it generates terrain out to its range. voxy only shows chunks the player
+        // has visited, so assuming terrain out to its fog end left the sky below the horizon unpainted (black) past the
+        // visited area and in gaps. the fill is drawn before terrain, which covers it, so a bigger region is never wrong
+        float fogRange = DistantHorizonsFogRange.fogDistance(skyFrameData.renderDistance);
         float heightAboveBottom = (float) Math.max(skyFrameData.cameraPositionD.y - minecraftClient.level.getMinBuildHeight(), 0.0);
         if (fogRange <= 0f) return true;
         float lowestSkyY = -(heightAboveBottom / Mth.sqrt(heightAboveBottom * heightAboveBottom + fogRange * fogRange) + SKY_REGION_MARGIN);
