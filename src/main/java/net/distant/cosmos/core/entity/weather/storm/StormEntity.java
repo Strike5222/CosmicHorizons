@@ -47,7 +47,7 @@ public class StormEntity extends Entity {
     // steering: it is allowed to wander but gets leashed back towards the player once it passes
     // LEASH * DESPAWN_RANGE. TURN_* limit how fast the heading can change per tick, the rest
     // is chunk holding and how often the client gets synced
-    private static final double DESPAWN_RANGE = StormRange.FAR_BLOCKS + 50.0;
+    private static final double DESPAWN_RANGE = StormRange.despawn();
     private static final double LEASH = 0.85; // fraction of the range after which it gets pulled back to the player
     private static final float TURN_LIMIT = 0.003f;
     private static final float TURN_EASE = 0.02f;

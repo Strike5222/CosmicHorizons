@@ -32,7 +32,6 @@ import java.util.List;
 // grabs the camera data and draws the funnels and their debris
 public class StormRenderHandler {
 
-
     private static final double STRIKE_RANGE = 110.0; // lightning this close lights up the funnel
 
     // camera data captured at the particle stage, used when render() is called later

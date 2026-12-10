@@ -39,7 +39,7 @@ final class StormViewers {
 
     void sync(ServerLevel serverLevel, StormEntity storm, boolean scan) {
         if (!scan && assisted.isEmpty()) return;
-        double view = StormRange.far(serverLevel);
+        double view = StormRange.sync(serverLevel);
         double limit = view * view;
         Set<UUID> wanted = new HashSet<>();
 
