@@ -5,6 +5,7 @@ import net.distant.cosmos.api.universe.data.weather.Aurora;
 import net.distant.cosmos.api.universe.registry.post.CosmosPostEffect;
 import net.distant.cosmos.api.universe.render.CosmosRenderer;
 import net.distant.cosmos.api.universe.render.RenderData;
+import net.distant.cosmos.api.universe.render.TerrainFog;
 import net.distant.cosmos.core.client.render.universe.sky.SkySettings;
 import net.distant.cosmos.core.client.render.weather.aurora.AuroraRenderer;
 import net.distant.cosmos.core.client.weather.storm.StormSky;
@@ -69,6 +70,7 @@ public class SkyAtmosphereRenderer implements CosmosRenderer {
 
     public void beginFrame(){
         rendered = false;
+        TerrainFog.clear();
     }
 
     public void setFade(float fade) {
@@ -143,6 +145,14 @@ public class SkyAtmosphereRenderer implements CosmosRenderer {
         terrainUniforms.setVec3("FogParams", fogParams);
         terrainUniforms.setVec3("DepthCull", depthCullFor(skyFrameData.projMatNormal));
         shade("fog_terrain", terrainUniforms);
+        publishFog();
+    }
+
+    // hands this frame's terrain fog to TerrainFog, for shader pack compat that redraws it over the finished frame
+    private void publishFog() {
+        var atmosphereFragment = effect().getFragment("atmosphere");
+        if (atmosphereFragment == null || atmosphereFragment.getFBO() == null) return;
+        TerrainFog.publish(atmosphereFragment.getFBO().getColorTexture(), fogParams, invProjView);
     }
 
     @Override
